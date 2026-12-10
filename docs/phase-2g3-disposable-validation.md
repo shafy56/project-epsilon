@@ -1,7 +1,7 @@
 # Phase 2G.3 — Disposable Supabase Validation Evidence
 
 **PR:** [#1 — Fix MangaUpdates ingestion privileges](https://github.com/shafy56/project-epsilon/pull/1)
-**Branch:** `fix/manga-total-service-role-grant` @ `efc8be9`
+**Branch:** `fix/manga-total-service-role-grant` @ `b04ed32`
 **Migration under test:** `20261210000000_project_epsilon_manga_ingestion.sql`
 SHA-256: `767429603282dd044b0b8cac2316cef44b19eb8e9dff53f023c808d6867788a1`
 
