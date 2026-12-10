@@ -1039,6 +1039,20 @@ GRANT EXECUTE ON FUNCTION public.epsilon_add_manga_to_library(
 )
 TO authenticated;
 
+-- Catalogue totals are shared-catalogue administration, not per-user
+-- progress: epsilon_set_manga_total stays service_role-only, matching
+-- epsilon_set_anime_total in the core migration. It is deliberately NOT
+-- granted to authenticated (unlike the own-row manga progress RPCs).
+REVOKE ALL ON FUNCTION public.epsilon_set_manga_total(
+  UUID, INTEGER
+)
+FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION public.epsilon_set_manga_total(
+  UUID, INTEGER
+)
+TO service_role;
+
 
 /* ============================================================================
    PRIVILEGE AND TRUST ASSERTIONS
@@ -1282,6 +1296,34 @@ BEGIN
   )
   THEN
     RAISE EXCEPTION 'service_role must not execute epsilon_add_manga_to_library';
+  END IF;
+
+  -- Catalogue-total RPC: service_role only (see grants section above).
+  IF has_function_privilege(
+    'anon',
+    'public.epsilon_set_manga_total(uuid, integer)',
+    'EXECUTE'
+  )
+  THEN
+    RAISE EXCEPTION 'anon must not execute epsilon_set_manga_total';
+  END IF;
+
+  IF has_function_privilege(
+    'authenticated',
+    'public.epsilon_set_manga_total(uuid, integer)',
+    'EXECUTE'
+  )
+  THEN
+    RAISE EXCEPTION 'authenticated must not execute epsilon_set_manga_total';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.epsilon_set_manga_total(uuid, integer)',
+    'EXECUTE'
+  )
+  THEN
+    RAISE EXCEPTION 'service_role must execute epsilon_set_manga_total';
   END IF;
 
   -- Registry tables: no direct access for client or service roles.
