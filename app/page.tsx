@@ -447,7 +447,7 @@ export default async function Home() {
       <div className="flex min-h-screen">
         <aside className="hidden w-[248px] shrink-0 border-r border-white/[0.06] bg-sidebar px-5 py-7 lg:flex lg:flex-col">
           <Logo />
-          <DesktopNav animeCount={animeEntries.length} />
+          <DesktopNav animeCount={animeEntries.length} activeLabel="Dashboard" />
           <div className="rounded-2xl border border-purple-400/10 bg-gradient-to-br from-purple-500/15 to-cyan-500/5 p-4">
             <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-purple-400/15 text-purple-300"><Sparkles className="h-4 w-4" /></div>
             <p className="text-sm font-semibold text-white">Make it yours</p>
@@ -479,7 +479,7 @@ export default async function Home() {
               <LogoutButton compact />
             </div>
           </header>
-          <TabletNav />
+          <TabletNav activeLabel="Dashboard" />
 
           <div className="dashboard-grid min-h-[calc(100vh-82px)] px-4 pb-24 pt-7 sm:px-8 sm:py-9 lg:px-10 lg:pb-9">
             <div className="mx-auto max-w-[1440px]">
@@ -615,7 +615,7 @@ export default async function Home() {
               <footer className="mt-12 flex items-center justify-between border-t border-white/[0.06] py-6 text-xs text-slate-500"><span>PROJECT EPSILON • Your story, organized.</span><span className="hidden sm:block">v1.0.0</span></footer>
             </div>
           </div>
-          <MobileNav />
+          <MobileNav activeLabel="Dashboard" />
         </section>
       </div>
     </main>
