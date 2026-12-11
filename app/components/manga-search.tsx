@@ -9,7 +9,14 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type RefObject,
+} from "react";
 import { useRouter } from "next/navigation";
 import type { MangaSearchResult } from "../../lib/manga";
 import { CoverImage } from "./cover-image";
@@ -107,6 +114,7 @@ function MangaDetails({
   isAdded,
   isAlreadyInLibrary,
   addError,
+  headingRef,
   onBack,
   onAdd,
 }: {
@@ -116,6 +124,7 @@ function MangaDetails({
   isAdded: boolean;
   isAlreadyInLibrary: boolean;
   addError: string | null;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   onBack: () => void;
   onAdd: () => void;
 }) {
@@ -140,7 +149,11 @@ function MangaDetails({
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">
             Manga details
           </p>
-          <h3 className="mt-2 text-2xl font-bold leading-tight text-white">
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            className="mt-2 text-2xl font-bold leading-tight text-white focus:outline-none"
+          >
             {manga.title}
           </h3>
           <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-300">
@@ -249,6 +262,9 @@ export function MangaSearch() {
   const [isAlreadyInLibrary, setIsAlreadyInLibrary] = useState(false);
   const [searchAttempt, setSearchAttempt] = useState(0);
   const [isRefreshing, startTransition] = useTransition();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  const detailsHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const closeSearch = useCallback(() => {
     if (isAdding) {
@@ -264,6 +280,7 @@ export function MangaSearch() {
     setAddError(null);
     setIsAdded(false);
     setIsAlreadyInLibrary(false);
+    triggerRef.current?.focus();
   }, [isAdding]);
 
   useEffect(() => {
@@ -365,12 +382,50 @@ export function MangaSearch() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         closeSearch();
+        return;
+      }
+
+      if (event.key !== "Tab") {
+        return;
+      }
+
+      const dialog = dialogRef.current;
+      if (!dialog) {
+        return;
+      }
+
+      const focusableElements = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0);
+
+      if (focusableElements.length === 0) {
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement =
+        focusableElements[focusableElements.length - 1];
+
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
       }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, closeSearch]);
+
+  useEffect(() => {
+    if (selectedManga) {
+      detailsHeadingRef.current?.focus();
+    }
+  }, [selectedManga]);
 
   function openSearch() {
     setIsOpen(true);
@@ -435,6 +490,7 @@ export function MangaSearch() {
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={openSearch}
         aria-haspopup="dialog"
@@ -455,6 +511,7 @@ export function MangaSearch() {
           }}
         >
           <section
+            ref={dialogRef}
             aria-labelledby="manga-search-title"
             aria-modal="true"
             className="w-full max-w-3xl rounded-3xl border border-white/[0.1] bg-sidebar p-4 shadow-2xl sm:p-6"
@@ -513,6 +570,16 @@ export function MangaSearch() {
                     />
                   )}
                 </label>
+
+                <div className="sr-only" role="status" aria-live="polite">
+                  {searchStatus === "loading"
+                    ? "Searching for manga…"
+                    : searchStatus === "success"
+                      ? results.length === 0
+                        ? `No manga matched "${query.trim()}".`
+                        : `${results.length} ${results.length === 1 ? "manga" : "manga"} found.`
+                      : ""}
+                </div>
 
                 <div className="mt-5">
                   {searchStatus === "idle" && (
@@ -574,6 +641,7 @@ export function MangaSearch() {
                   isAdded={isAdded}
                   isAlreadyInLibrary={isAlreadyInLibrary}
                   addError={addError}
+                  headingRef={detailsHeadingRef}
                   onBack={() => {
                     setSelectedManga(null);
                     setAddError(null);

@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { connection } from "next/server";
+import Link from "next/link";
 import {
   BookOpen,
   CirclePlay,
@@ -21,6 +22,15 @@ import { MediaCard } from "./components/media-card";
 import { LibraryState } from "./components/library-state";
 import { DesktopNav, MobileNav, TabletNav } from "./components/navigation";
 import { createClient } from "../lib/supabase/server";
+import {
+  fetchMangaLibrary,
+  posterColors,
+  posterSymbols,
+  toMangaEntries,
+  toMangaPoster,
+  type MangaDataState,
+  type MangaEntry,
+} from "../lib/manga-library";
 
 type MediaTitle = {
   title: string;
@@ -57,62 +67,12 @@ type Poster = AnimeEntry & {
   episode: string;
 };
 
-type MangaMediaTitle = {
-  title: string;
-  title_native: string | null;
-  cover_image_url: string | null;
-  total_chapters: number | null;
-};
-
-type MangaLibraryRecord = {
-  id: string;
-  title_id: string;
-  status: string;
-  chapters_read: number;
-  rating: number | null;
-  updated_at: string;
-  media_titles: MangaMediaTitle | MangaMediaTitle[] | null;
-};
-
-type MangaEntry = {
-  id: string;
-  title: string;
-  coverImageUrl?: string;
-  status: string;
-  chaptersRead: number;
-  totalChapters: number | null;
-  rating: number | null;
-  updatedAt: string;
-  color: string;
-  symbol: string;
-};
-
-type MangaPoster = MangaEntry & {
-  progress: number | null;
-  chapter: string;
-};
-
-const posterColors = [
-  "from-[#261650] via-[#542d86] to-[#0f172f]",
-  "from-[#164d5b] via-[#217b82] to-[#10283c]",
-  "from-[#5b1d40] via-[#9b3c60] to-[#24152e]",
-  "from-[#594118] via-[#ac7a2e] to-[#2c1e25]",
-];
-
-const posterSymbols = ["ε", "旅", "影", "星"];
-
 type DataState = {
   records: AnimeLibraryRecord[];
   authenticated: boolean;
   errorMessage: string | null;
   userInitials: string;
   userId: string | null;
-};
-
-type MangaDataState = {
-  records: MangaLibraryRecord[];
-  authenticated: boolean;
-  errorMessage: string | null;
 };
 
 function getUserInitials(
@@ -216,37 +176,13 @@ async function loadMangaLibrary(userId: string | null): Promise<MangaDataState> 
     };
   }
 
-  try {
-    const supabase = await createClient();
+  const { records, errorMessage } = await fetchMangaLibrary(userId);
 
-    const { data, error } = await supabase
-      .from("manga_library")
-      .select(
-        "id, title_id, status, chapters_read, rating, updated_at, media_titles ( title, title_native, cover_image_url, total_chapters )",
-      )
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false });
-
-    if (error) {
-      return {
-        records: [],
-        authenticated: true,
-        errorMessage: "We could not load your manga library. Please try again.",
-      };
-    }
-
-    return {
-      records: (data ?? []) as unknown as MangaLibraryRecord[],
-      authenticated: true,
-      errorMessage: null,
-    };
-  } catch {
-    return {
-      records: [],
-      authenticated: true,
-      errorMessage: "We could not load your manga library. Please try again.",
-    };
-  }
+  return {
+    records,
+    authenticated: true,
+    errorMessage,
+  };
 }
 
 function getMediaTitle(
@@ -296,56 +232,6 @@ function toPoster(entry: AnimeEntry): Poster {
       entry.totalEpisodes === null
         ? `${entry.episodesWatched} eps`
         : `${entry.episodesWatched} / ${entry.totalEpisodes} eps`,
-  };
-}
-
-function getMangaMediaTitle(
-  mediaTitle: MangaMediaTitle | MangaMediaTitle[] | null,
-): MangaMediaTitle | null {
-  return Array.isArray(mediaTitle) ? mediaTitle[0] ?? null : mediaTitle;
-}
-
-function toMangaEntries(records: MangaLibraryRecord[]): MangaEntry[] {
-  return records.flatMap((record, index) => {
-    const mediaTitle = getMangaMediaTitle(record.media_titles);
-
-    if (!mediaTitle) {
-      return [];
-    }
-
-    return [
-      {
-        id: record.id,
-        title: mediaTitle.title,
-        coverImageUrl: mediaTitle.cover_image_url ?? undefined,
-        status: record.status,
-        chaptersRead: record.chapters_read,
-        totalChapters: mediaTitle.total_chapters,
-        rating: record.rating,
-        updatedAt: record.updated_at,
-        color: posterColors[index % posterColors.length],
-        symbol: posterSymbols[index % posterSymbols.length],
-      },
-    ];
-  });
-}
-
-function toMangaPoster(entry: MangaEntry): MangaPoster {
-  const hasKnownTotal =
-    entry.totalChapters !== null && entry.totalChapters > 0;
-  const progress = hasKnownTotal
-    ? Math.min(
-        100,
-        Math.round((entry.chaptersRead / entry.totalChapters!) * 100),
-      )
-    : null;
-
-  return {
-    ...entry,
-    progress,
-    chapter: hasKnownTotal
-      ? `${entry.chaptersRead} / ${entry.totalChapters} ch`
-      : `${entry.chaptersRead} ch`,
   };
 }
 
@@ -538,23 +424,29 @@ export default async function Home() {
                 {continueReadingPosters.length > 0 ? (
                   <div className="flex snap-x gap-4 overflow-x-auto pb-4 scrollbar-none sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3 lg:grid-cols-4">
                     {continueReadingPosters.map((poster) => (
-                      <MediaCard
+                      <Link
                         key={poster.id}
-                        progressCaption="Chapters"
-                        showPlayButton={false}
-                        item={{
-                          id: poster.id,
-                          title: poster.title,
-                          coverImageUrl: poster.coverImageUrl,
-                          status: poster.status,
-                          progressLabel: poster.chapter,
-                          progress: poster.progress,
-                          progressUnavailableText: "Total chapters unavailable",
-                          rating: poster.rating,
-                          color: poster.color,
-                          symbol: poster.symbol,
-                        }}
-                      />
+                        href={`/manga/${poster.titleId}`}
+                        aria-label={`View details for ${poster.title}`}
+                        className="block shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                      >
+                        <MediaCard
+                          progressCaption="Chapters"
+                          showPlayButton={false}
+                          item={{
+                            id: poster.id,
+                            title: poster.title,
+                            coverImageUrl: poster.coverImageUrl,
+                            status: poster.status,
+                            progressLabel: poster.chapter,
+                            progress: poster.progress,
+                            progressUnavailableText: "Total chapters unavailable",
+                            rating: poster.rating,
+                            color: poster.color,
+                            symbol: poster.symbol,
+                          }}
+                        />
+                      </Link>
                     ))}
                   </div>
                 ) : (

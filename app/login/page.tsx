@@ -6,6 +6,29 @@ import { ArrowLeft, Eye, EyeOff, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase/client";
 
+function getSafeNextPath(): string {
+  const next = new URLSearchParams(window.location.search).get("next");
+
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.startsWith("/\\")
+  ) {
+    return "/";
+  }
+
+  try {
+    const url = new URL(next, window.location.origin);
+    if (url.origin !== window.location.origin) {
+      return "/";
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/";
+  }
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -39,7 +62,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace("/");
+      router.replace(getSafeNextPath());
     } catch {
       setErrorMessage("We could not sign you in. Please try again.");
     } finally {
