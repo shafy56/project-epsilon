@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CoverImage } from "./components/cover-image";
 import { AnimeSearch } from "./components/anime-search";
+import { MangaSearch } from "./components/manga-search";
 import { LogoutButton } from "./components/logout-button";
 import { Logo } from "./components/logo";
 import { SectionHeading } from "./components/section-heading";
@@ -486,12 +487,15 @@ export default async function Home() {
                 <p className="text-sm font-medium text-slate-400">{formattedDate}</p>
                 <h1 className="mt-1 text-xl font-semibold text-white">{greeting} <span className="text-purple-400">✦</span></h1>
               </div>
-              <div className="mb-9 flex items-end justify-between gap-4">
+              <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">Your library</p>
                   <h2 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">Overview</h2>
                 </div>
-                <AnimeSearch />
+                <div className="flex flex-wrap items-center gap-2">
+                  <AnimeSearch />
+                  <MangaSearch />
+                </div>
               </div>
 
               <div className="mb-11 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
