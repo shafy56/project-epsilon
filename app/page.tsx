@@ -56,6 +56,41 @@ type Poster = AnimeEntry & {
   episode: string;
 };
 
+type MangaMediaTitle = {
+  title: string;
+  title_native: string | null;
+  cover_image_url: string | null;
+  total_chapters: number | null;
+};
+
+type MangaLibraryRecord = {
+  id: string;
+  title_id: string;
+  status: string;
+  chapters_read: number;
+  rating: number | null;
+  updated_at: string;
+  media_titles: MangaMediaTitle | MangaMediaTitle[] | null;
+};
+
+type MangaEntry = {
+  id: string;
+  title: string;
+  coverImageUrl?: string;
+  status: string;
+  chaptersRead: number;
+  totalChapters: number | null;
+  rating: number | null;
+  updatedAt: string;
+  color: string;
+  symbol: string;
+};
+
+type MangaPoster = MangaEntry & {
+  progress: number | null;
+  chapter: string;
+};
+
 const posterColors = [
   "from-[#261650] via-[#542d86] to-[#0f172f]",
   "from-[#164d5b] via-[#217b82] to-[#10283c]",
@@ -70,6 +105,13 @@ type DataState = {
   authenticated: boolean;
   errorMessage: string | null;
   userInitials: string;
+  userId: string | null;
+};
+
+type MangaDataState = {
+  records: MangaLibraryRecord[];
+  authenticated: boolean;
+  errorMessage: string | null;
 };
 
 function getUserInitials(
@@ -114,6 +156,7 @@ async function loadAnimeLibrary(): Promise<DataState> {
         authenticated: false,
         errorMessage: "We could not verify your session. Please sign in again.",
         userInitials: "",
+        userId: null,
       };
     }
 
@@ -123,6 +166,7 @@ async function loadAnimeLibrary(): Promise<DataState> {
         authenticated: false,
         errorMessage: null,
         userInitials: "",
+        userId: null,
       };
     }
 
@@ -140,6 +184,7 @@ async function loadAnimeLibrary(): Promise<DataState> {
         authenticated: true,
         errorMessage: "We could not load your anime library. Please try again.",
         userInitials: getUserInitials(user),
+        userId: user.id,
       };
     }
 
@@ -148,6 +193,7 @@ async function loadAnimeLibrary(): Promise<DataState> {
       authenticated: true,
       errorMessage: null,
       userInitials: getUserInitials(user),
+      userId: user.id,
     };
   } catch {
     return {
@@ -155,6 +201,49 @@ async function loadAnimeLibrary(): Promise<DataState> {
       authenticated: false,
       errorMessage: "We could not load your anime library. Please try again.",
       userInitials: "",
+      userId: null,
+    };
+  }
+}
+
+async function loadMangaLibrary(userId: string | null): Promise<MangaDataState> {
+  if (!userId) {
+    return {
+      records: [],
+      authenticated: false,
+      errorMessage: null,
+    };
+  }
+
+  try {
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from("manga_library")
+      .select(
+        "id, title_id, status, chapters_read, rating, updated_at, media_titles ( title, title_native, cover_image_url, total_chapters )",
+      )
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false });
+
+    if (error) {
+      return {
+        records: [],
+        authenticated: true,
+        errorMessage: "We could not load your manga library. Please try again.",
+      };
+    }
+
+    return {
+      records: (data ?? []) as unknown as MangaLibraryRecord[],
+      authenticated: true,
+      errorMessage: null,
+    };
+  } catch {
+    return {
+      records: [],
+      authenticated: true,
+      errorMessage: "We could not load your manga library. Please try again.",
     };
   }
 }
@@ -209,6 +298,56 @@ function toPoster(entry: AnimeEntry): Poster {
   };
 }
 
+function getMangaMediaTitle(
+  mediaTitle: MangaMediaTitle | MangaMediaTitle[] | null,
+): MangaMediaTitle | null {
+  return Array.isArray(mediaTitle) ? mediaTitle[0] ?? null : mediaTitle;
+}
+
+function toMangaEntries(records: MangaLibraryRecord[]): MangaEntry[] {
+  return records.flatMap((record, index) => {
+    const mediaTitle = getMangaMediaTitle(record.media_titles);
+
+    if (!mediaTitle) {
+      return [];
+    }
+
+    return [
+      {
+        id: record.id,
+        title: mediaTitle.title,
+        coverImageUrl: mediaTitle.cover_image_url ?? undefined,
+        status: record.status,
+        chaptersRead: record.chapters_read,
+        totalChapters: mediaTitle.total_chapters,
+        rating: record.rating,
+        updatedAt: record.updated_at,
+        color: posterColors[index % posterColors.length],
+        symbol: posterSymbols[index % posterSymbols.length],
+      },
+    ];
+  });
+}
+
+function toMangaPoster(entry: MangaEntry): MangaPoster {
+  const hasKnownTotal =
+    entry.totalChapters !== null && entry.totalChapters > 0;
+  const progress = hasKnownTotal
+    ? Math.min(
+        100,
+        Math.round((entry.chaptersRead / entry.totalChapters!) * 100),
+      )
+    : null;
+
+  return {
+    ...entry,
+    progress,
+    chapter: hasKnownTotal
+      ? `${entry.chaptersRead} / ${entry.totalChapters} ch`
+      : `${entry.chaptersRead} ch`,
+  };
+}
+
 function formatRating(rating: number | null) {
   return rating === null ? null : rating.toFixed(1);
 }
@@ -217,7 +356,10 @@ function formatUpdatedDate(updatedAt: string) {
   return updatedAt.slice(0, 10);
 }
 
-function getStats(animeEntries: AnimeEntry[]): Array<{
+function getStats(
+  animeEntries: AnimeEntry[],
+  mangaEntries: MangaEntry[],
+): Array<{
   label: string;
   value: string;
   change: string;
@@ -232,7 +374,13 @@ function getStats(animeEntries: AnimeEntry[]): Array<{
       icon: Tv,
       color: "purple",
     },
-    { label: "Total Manga", value: "76", change: "+8 this year", icon: BookOpen, color: "cyan" },
+    {
+      label: "Total Manga",
+      value: mangaEntries.length.toLocaleString(),
+      change: "In your library",
+      icon: BookOpen,
+      color: "cyan",
+    },
     {
       label: "Episodes Watched",
       value: animeEntries
@@ -242,15 +390,24 @@ function getStats(animeEntries: AnimeEntry[]): Array<{
       icon: CirclePlay,
       color: "pink",
     },
-    { label: "Chapters Read", value: "9,416", change: "+186 this month", icon: Library, color: "amber" },
+    {
+      label: "Chapters Read",
+      value: mangaEntries
+        .reduce((total, entry) => total + entry.chaptersRead, 0)
+        .toLocaleString(),
+      change: "From your library",
+      icon: Library,
+      color: "amber",
+    },
   ];
 }
 
 export default async function Home() {
   await connection();
 
-  const { records, authenticated, errorMessage, userInitials } =
+  const { records, authenticated, errorMessage, userInitials, userId } =
     await loadAnimeLibrary();
+  const mangaState = await loadMangaLibrary(userId);
   const now = new Date();
   const greetingHour = now.getHours();
   const greeting =
@@ -267,13 +424,22 @@ export default async function Home() {
   }).format(now);
   const animeEntries = toAnimeEntries(records);
   const posters = animeEntries.map(toPoster);
-  const stats = getStats(animeEntries);
+  const mangaEntries = toMangaEntries(mangaState.records);
+  const continueReadingPosters = mangaEntries
+    .filter((entry) => entry.status === "Reading")
+    .map(toMangaPoster);
+  const stats = getStats(animeEntries, mangaEntries);
   const recentEntries = animeEntries.slice(0, 4);
   const libraryStateMessage = errorMessage
     ? errorMessage
     : authenticated
       ? "Your anime library is empty."
       : "Sign in to view your anime library.";
+  const mangaLibraryStateMessage = mangaState.errorMessage
+    ? mangaState.errorMessage
+    : mangaState.authenticated
+      ? "No manga are currently marked as Reading."
+      : "Sign in to view your manga library.";
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-ink text-slate-200">
@@ -360,6 +526,42 @@ export default async function Home() {
                   </div>
                 ) : (
                   <LibraryState message={libraryStateMessage} hint="Add an anime to see it here." />
+                )}
+              </section>
+
+              <section className="mb-11">
+                <SectionHeading eyebrow="Your manga shelf" title="Continue Reading" />
+                {continueReadingPosters.length > 0 ? (
+                  <div className="flex snap-x gap-4 overflow-x-auto pb-4 scrollbar-none sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3 lg:grid-cols-4">
+                    {continueReadingPosters.map((poster) => (
+                      <MediaCard
+                        key={poster.id}
+                        progressCaption="Chapters"
+                        showPlayButton={false}
+                        item={{
+                          id: poster.id,
+                          title: poster.title,
+                          coverImageUrl: poster.coverImageUrl,
+                          status: poster.status,
+                          progressLabel: poster.chapter,
+                          progress: poster.progress,
+                          progressUnavailableText: "Total chapters unavailable",
+                          rating: poster.rating,
+                          color: poster.color,
+                          symbol: poster.symbol,
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <LibraryState
+                    message={mangaLibraryStateMessage}
+                    hint={
+                      mangaState.authenticated && !mangaState.errorMessage
+                        ? "Add a manga and mark it as Reading to see it here."
+                        : undefined
+                    }
+                  />
                 )}
               </section>
 
