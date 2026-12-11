@@ -10,6 +10,18 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Phase 1 design tokens — consolidates the palette already in use. */
+  --color-ink: #0b0b11;
+  --color-sidebar: #101018;
+  --color-panel: #12121b;
+  --color-panel-hover: #161522;
+  --color-well: #171522;
+  --color-nav: #171621;
+  --color-accent: #a855f7;
+  --color-accent-deep: #7c3aed;
+  --radius-card: 1rem;
+  --radius-panel: 1.5rem;
 }
 
 * {
@@ -67,5 +79,16 @@ input::placeholder {
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 

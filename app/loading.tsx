@@ -1,8 +1,8 @@
 export default function Loading() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#0b0b11] text-slate-200">
+    <main className="min-h-screen overflow-x-hidden bg-ink text-slate-200">
       <div className="flex min-h-screen">
-        <aside className="hidden w-[248px] shrink-0 border-r border-white/[0.06] bg-[#101018] px-5 py-7 lg:block">
+        <aside className="hidden w-[248px] shrink-0 border-r border-white/[0.06] bg-sidebar px-5 py-7 lg:block">
           <div className="h-9 w-44 animate-pulse rounded-xl bg-white/[0.06]" />
           <div className="mt-14 space-y-3">
             {[1, 2, 3, 4, 5, 6].map((item) => (
@@ -14,7 +14,7 @@ export default function Loading() {
           </div>
         </aside>
         <section className="min-w-0 flex-1">
-          <header className="h-[82px] animate-pulse border-b border-white/[0.06] bg-[#0b0b11]" />
+          <header className="h-[82px] animate-pulse border-b border-white/[0.06] bg-ink" />
           <div className="dashboard-grid min-h-[calc(100vh-82px)] px-4 pb-24 pt-7 sm:px-8 sm:py-9 lg:px-10 lg:pb-9">
             <div className="mx-auto max-w-[1440px]">
               <div className="mb-9">
@@ -25,7 +25,7 @@ export default function Loading() {
                 {[1, 2, 3, 4].map((item) => (
                   <div
                     key={item}
-                    className="h-32 animate-pulse rounded-2xl border border-white/[0.07] bg-[#12121b]"
+                    className="h-32 animate-pulse rounded-2xl border border-white/[0.07] bg-panel"
                   />
                 ))}
               </div>
@@ -34,7 +34,7 @@ export default function Loading() {
                 {[1, 2, 3, 4].map((item) => (
                   <div
                     key={item}
-                    className="aspect-[2/3] animate-pulse rounded-2xl bg-[#171522]"
+                    className="aspect-[2/3] animate-pulse rounded-2xl bg-well"
                   />
                 ))}
               </div>
